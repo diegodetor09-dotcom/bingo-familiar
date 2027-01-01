@@ -1,7 +1,8 @@
 // Servidor web + WebSocket. Las salas viven en memoria (ver README: copia de seguridad en la tele).
 import { createServer } from 'node:http';
 import { readFileSync, readdirSync } from 'node:fs';
-import { randomInt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
 import { extname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { WebSocketServer } from 'ws';
@@ -17,7 +18,14 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 
 // Los archivos se leen una vez al arrancar: solo existe lo que hay en public/, sin rutas que escapar.
 const dir = new URL('./public/', import.meta.url);
-const files = new Map(readdirSync(dir).map((f) => [`/${f}`, { type: TYPES[extname(f)] ?? 'application/octet-stream', body: readFileSync(new URL(f, dir)) }]));
+const files = new Map(readdirSync(dir).map((f) => [`/${f}`, loadFile(new URL(f, dir), f)]));
+// Motor 3D del bombo: se sirve tal cual viene en el paquete, para no copiarlo en el repositorio.
+for (const f of ['three.module.js', 'three.core.js']) files.set(`/${f}`, loadFile(new URL(`./node_modules/three/build/${f}`, import.meta.url), f));
+
+function loadFile(url, name) {
+  const body = readFileSync(url), type = TYPES[extname(name)] ?? 'application/octet-stream';
+  return { type, body, gzip: /\.(woff2)$/.test(name) ? null : gzipSync(body), etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
+}
 const HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
@@ -31,7 +39,7 @@ export function createBingoServer({ times } = {}) {
   const sameToken = (a, b) => typeof a === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
   const http = createServer(async (req, res) => {
-    const send = (status, type, body) => { res.writeHead(status, { ...HEADERS, 'Content-Type': type }); res.end(req.method === 'HEAD' ? undefined : body); };
+    const send = (status, type, body, extra) => { res.writeHead(status, { ...HEADERS, 'Content-Type': type, ...extra }); res.end(req.method === 'HEAD' ? undefined : body); };
     try {
       if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, TYPES['.txt'], 'Método no permitido');
       const path = req.url.split('?')[0];
@@ -44,7 +52,12 @@ export function createBingoServer({ times } = {}) {
       }
       const page = path === '/' ? '/index.html' : path === '/tele' ? '/tele.html' : /^\/j\/[A-Za-z]{4}$/.test(path) ? '/jugar.html' : path;
       const file = files.get(page);
-      return file ? send(200, file.type, file.body) : send(404, TYPES['.txt'], 'No encontrado');
+      if (!file) return send(404, TYPES['.txt'], 'No encontrado');
+      const headers = { ETag: file.etag, Vary: 'Accept-Encoding' };
+      if (req.headers['if-none-match']?.replaceAll('W/', '').includes(file.etag)) { res.writeHead(304, { ...HEADERS, ...headers }); return res.end(); }
+      const zip = file.gzip && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
+      if (zip) headers['Content-Encoding'] = 'gzip';
+      return send(200, file.type, zip ? file.gzip : file.body, headers);
     } catch (err) {
       console.error('Error HTTP', err);
       if (!res.headersSent) send(500, TYPES['.txt'], 'Error del servidor'); else res.end();
@@ -53,7 +66,7 @@ export function createBingoServer({ times } = {}) {
 
   const wss = new WebSocketServer({ server: http, path: '/ws', maxPayload: 128 * 1024 });
   const send = (ws, msg) => { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); };
-  const privateState = (p) => ({ id: p.id, token: p.token, name: p.name, card: p.card, marks: p.marks });
+  const privateState = (p) => ({ id: p.id, token: p.token, name: p.name, want: p.want, cards: p.cards, marks: p.marks });
 
   function broadcast(room) {
     const state = room.publicState();
@@ -123,7 +136,7 @@ export function createBingoServer({ times } = {}) {
     start: (r) => r.start(),
     pause: (r) => r.setPaused(true),
     resume: (r) => r.setPaused(false),
-    speed: (r, m) => r.setSpeed(m.ms),
+    settings: (r, m) => r.setSettings(m.patch),
     newRound: (r) => { if (r.phase !== 'lobby') r.newRound(); },
     remove: (r, m) => {
       r.removePlayer(m.id);
@@ -132,6 +145,11 @@ export function createBingoServer({ times } = {}) {
     close: (r) => dropRoom(r),
   };
   const playerActions = {
+    cards(ws, m) { ws.room.setCardCount(ws.player, m.n); },
+    react(ws, m) {
+      if (!Number.isInteger(m.i) || m.i < 0 || m.i > 5 || !ws.room.canReact(ws.player)) return;
+      for (const tv of wss.clients) if (tv.room === ws.room && tv.isHost) send(tv, { t: 'react', i: m.i, name: ws.player.name });
+    },
     marks(ws, m) { if (m.round === ws.room.round) ws.room.setMarks(ws.player, m.marks); },
     claim(ws, m) {
       if (m.kind !== 'line' && m.kind !== 'bingo') return;

@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Bingo en familia: tu cartón</title>
+<title>Bingo en familia: tus cartones</title>
 <link rel="icon" href="/icono.svg"><link rel="stylesheet" href="/estilo.css">
 </head>
 <body class="phone">
 <p id="net" class="net" role="status" hidden></p>
 
 <main id="join" class="panel" hidden>
-  <h1>Coge tu cartón</h1>
+  <h1 class="wordmark">Bingo <small>en familia</small></h1>
   <form id="joinForm">
     <label for="name">¿Cómo te llamas?</label>
     <input id="name" maxlength="16" autocomplete="given-name" required>
     <p id="joinError" class="error" role="alert"></p>
-    <button class="btn primary big">Entrar a jugar</button>
+    <button class="btn primary big">Coger mi cartón</button>
   </form>
 </main>
 
@@ -25,16 +25,19 @@
     <div id="ball" class="ball"></div>
     <div class="head"><p id="status" class="status" role="status"></p><div id="recent" class="recent"></div></div>
   </header>
-  <section class="ticket">
-    <p class="owner"><b id="owner"></b><span id="round"></span></p>
-    <div id="card"></div>
-  </section>
-  <p id="message" class="message" role="alert"></p>
+  <fieldset id="howMany" class="howmany"><legend>¿Con cuántos cartones juegas?</legend><div id="counts" class="segments"></div></fieldset>
+  <section id="cards" class="cards"></section>
   <div class="claims">
+    <p id="message" class="message" role="alert"></p>
     <button id="line" class="btn">¡Línea!</button>
     <button id="bingo" class="btn primary">¡Bingo!</button>
   </div>
-  <details><summary>Ver todos los números que han salido</summary><div id="board" class="board"></div></details>
+  <div id="reacts" class="reacts" role="group" aria-label="Mandar una reacción a la tele"></div>
+  <div class="extras">
+    <div class="inks" role="group" aria-label="Color de tu rotulador" id="inks"></div>
+    <label class="check"><input type="checkbox" id="hint"> Avisarme si se me pasa un número</label>
+  </div>
+  <details><summary>Números que han salido</summary><div id="board" class="board"></div></details>
 </main>
 <script type="module" src="/jugar.js"></script>
 </body>

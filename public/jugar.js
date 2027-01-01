@@ -1,9 +1,12 @@
-import { $, store, connect, paintBall, paintRecent, paintBoard, buildCard, keepAwake } from './comun.js';
+import { $, el, store, connect, paintBall, paintRecent, paintBoard, buildCard, paintMarks, keepAwake, REACTIONS, REVEAL_MS } from './comun.js';
+import { confetti } from './confeti.js';
 
 const code = location.pathname.split('/').pop().toUpperCase();
 const KEY = `bingo:jugador:${code}`;
 let token = store.get(KEY), pendingName = null;
 let state = null, me = null, marks = new Set(), cardKey = '', wasEnded = false;
+let shown = 0, shownRound = 0, revealTimer = null; // bolas que ya se han visto en la tele
+const prefs = { ink: 0, hint: false, ...store.get('bingo:gustos') };
 
 const net = connect({
   hello: () => token || pendingName ? { t: 'join', code, token, name: pendingName ?? '' } : null,
@@ -51,40 +54,77 @@ function showError(reason) {
 function render() {
   $('join').hidden = true;
   $('play').hidden = false;
-  const key = `${state.round}:${me.card}`;
+  const key = `${state.round}:${me.cards}`;
   if (key !== cardKey) { // solo entonces mandan las marcas del servidor; si no, pisarían un toque reciente
     cardKey = key;
     marks = new Set(me.marks);
-    $('card').replaceChildren(buildCard(me.card, marks, toggle));
-    $('message').textContent = wasEnded ? 'Partida nueva, cartón nuevo.' : '';
+    $('cards').replaceChildren(...me.cards.map((c) => buildCard(c, { all: me.cards, owner: me.name, round: state.round, onToggle: toggle })));
+    $('cards').dataset.count = me.cards.length;
+    $('message').textContent = wasEnded ? 'Partida nueva, cartones nuevos.' : '';
   }
+  const won = state.bingoWinners.includes(me.id);
+  if (won && !$('play').classList.contains('won')) confetti(document.body, 150, 6);
+  $('play').classList.toggle('won', won);
   wasEnded = state.phase === 'ended';
-  $('owner').textContent = me.name;
-  $('round').textContent = `Partida ${state.round}`;
-  const last = state.drawn.at(-1);
+  trackBalls();
+  renderBalls();
+  renderCounts();
+  $('status').textContent = statusText();
+  renderClaims();
+}
+
+/** La bola nueva espera a que salga del bombo en la tele. */
+function trackBalls() {
+  const { drawn, round, phase } = state;
+  if (shownRound === round && phase === 'playing' && drawn.length === shown + 1) {
+    revealTimer ??= setTimeout(() => { revealTimer = null; shown++; renderBalls(); if (state.drawn.length > shown) trackBalls(); }, REVEAL_MS);
+    return;
+  }
+  clearTimeout(revealTimer);
+  revealTimer = null;
+  shown = drawn.length;
+  shownRound = round;
+}
+function renderBalls() {
+  const drawn = state.drawn.slice(0, shown), last = drawn.at(-1);
   if ($('ball').textContent !== String(last ?? '')) paintBall($('ball'), last);
   $('ball').classList.toggle('empty', !last);
-  paintRecent($('recent'), state.drawn, 5);
-  paintBoard($('board'), state.drawn);
-  $('status').textContent = statusText();
-  $('play').classList.toggle('won', state.bingoWinners.includes(me.id));
-  renderClaims();
+  paintRecent($('recent'), drawn, 5);
+  paintBoard($('board'), drawn);
+  refreshMarks();
+}
+function refreshMarks() {
+  // La pista no señala la última bola: primero hay que intentar verla uno mismo.
+  const late = prefs.hint && state.phase === 'playing' ? state.drawn.slice(0, Math.max(0, shown - 1)) : [];
+  paintMarks($('cards'), marks, new Set(late));
+}
+
+function renderCounts() {
+  const max = state.settings.maxCards, now = Math.min(me.want, max);
+  $('howMany').hidden = state.phase !== 'lobby' || max === 1;
+  $('counts').replaceChildren(...Array.from({ length: max }, (_, i) => {
+    const b = el('button', 'btn', i + 1);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', i + 1 === now);
+    b.onclick = () => net.send({ t: 'cards', n: i + 1 });
+    return b;
+  }));
 }
 
 function statusText() {
   const names = (ids) => new Intl.ListFormat('es').format(ids.map((id) => id === me.id ? 'tú' : state.players.find((p) => p.id === id)?.name ?? ''));
-  if (state.phase === 'lobby') return 'Este es tu cartón. Espera a que empiece la partida.';
+  if (state.phase === 'lobby') return me.cards.length === 1 ? 'Este es tu cartón. Enseguida empezamos.' : 'Estos son tus cartones. Enseguida empezamos.';
   if (state.phase === 'ended') return state.bingoWinners.includes(me.id) ? '¡Bingo! ¡Has ganado!' : `Bingo de ${names(state.bingoWinners)}. Ahora llegan cartones nuevos.`;
   if (!state.hostOnline) return 'Esperando a la tele…';
-  if (state.drawn.length === 90) return 'Han salido todas las bolas. ¡Revisa tu cartón!';
+  if (state.drawn.length === 90) return 'Han salido todas las bolas. ¡Revisa tus cartones!';
   if (state.paused) return 'En pausa';
   if (state.lineWinners.length) return `Línea: ${names(state.lineWinners)}. ¡A por el bingo!`;
-  return 'Toca los números que salgan';
+  return state.drawn.length ? 'Toca los números que salgan' : '¡Empezamos! Mucha suerte';
 }
 
-const rows = () => me.card.map((r) => r.filter(Boolean));
 function renderClaims() {
-  const full = rows().filter((r) => r.every((n) => marks.has(n))).length;
+  const done = me.cards.map((c) => c.filter((r) => r.every((n) => !n || marks.has(n))).length);
+  const full = Math.max(...done); // filas completas del cartón que mejor va
   const playing = state.phase === 'playing';
   $('line').disabled = !(playing && state.lineOpen && full > 0 && !state.lineWinners.includes(me.id));
   $('bingo').disabled = !(state.phase !== 'lobby' && full === 3 && !state.bingoWinners.includes(me.id));
@@ -94,7 +134,9 @@ function renderClaims() {
 function toggle(n) {
   if (state.phase === 'lobby') { $('message').textContent = 'Podrás marcar cuando empiece la partida.'; return; }
   marks.has(n) ? marks.delete(n) : marks.add(n);
+  navigator.vibrate?.(12);
   $('message').textContent = '';
+  refreshMarks();
   net.send({ t: 'marks', round: state.round, marks: [...marks] });
   renderClaims();
 }
@@ -122,5 +164,29 @@ $('joinForm').addEventListener('submit', (e) => {
   // Si aún no hay conexión, hello() mandará este mismo nombre al conectar.
   net.send({ t: 'join', code, name: pendingName });
 });
+
+$('reacts').append(...REACTIONS.map((emoji, i) => {
+  const b = el('button', '', emoji);
+  b.onclick = () => {
+    net.send({ t: 'react', i });
+    b.classList.remove('sent'); void b.offsetWidth; b.classList.add('sent');
+  };
+  return b;
+}));
+const INKS = ['Rojo', 'Azul', 'Verde', 'Morado', 'Naranja'];
+function applyPrefs() {
+  document.body.dataset.ink = prefs.ink;
+  [...$('inks').children].forEach((b, i) => b.setAttribute('aria-pressed', i === prefs.ink));
+  $('hint').checked = prefs.hint;
+  store.set('bingo:gustos', prefs);
+}
+$('inks').append(...INKS.map((name, i) => {
+  const b = el('button', `ink ink${i}`);
+  b.setAttribute('aria-label', `Rotulador ${name.toLowerCase()}`);
+  b.onclick = () => { prefs.ink = i; applyPrefs(); };
+  return b;
+}));
+$('hint').onchange = (e) => { prefs.hint = e.target.checked; applyPrefs(); if (state) refreshMarks(); };
+applyPrefs();
 if (!token) showJoin();
 keepAwake();

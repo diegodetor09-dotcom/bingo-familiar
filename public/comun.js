@@ -40,22 +40,56 @@ export function paintBoard(node, drawn) {
   });
 }
 
-/** Cartón en una rejilla de 9x3. Con `onToggle` las casillas son botones. */
-export function buildCard(card, marks, onToggle) {
-  const grid = el('div', 'card');
+/** Lo que tarda el bombo en enseñar la bola. Los móviles esperan lo mismo para no chafar la sorpresa. */
+export const REVEAL_MS = 1700;
+
+/** Número de cartón y serie sacados de sus propios números: el mismo cartón da siempre los mismos. */
+function serial(card) {
+  let h = 2166136261;
+  for (const n of card.flat()) h = Math.imul(h ^ n, 16777619) >>> 0;
+  return { ink: h % 6, number: String(h % 10000).padStart(4, '0'), series: `BFM-${String(Math.floor(h / 433)).padStart(7, '0').slice(-7)}` };
+}
+
+/**
+ * Cartón impreso como los de sala. Con `onToggle` las casillas se pueden tocar.
+ * `all`: todos los cartones de la persona, para que cada uno salga de un color.
+ */
+export function buildCard(card, { all = [card], owner = '', round = 1, onToggle } = {}) {
+  const { number, series } = serial(card), ink = (serial(all[0]).ink + all.indexOf(card)) % 6;
+  const ticket = el('article', `carton tinta${ink}`);
+  const paper = el('div', 'papel'), head = el('header');
+  const ids = el('p', 'ids');
+  ids.append(el('span', '', `Cartón núm. ${number}`), el('span', '', `Serie: ${series}`));
+  const worth = el('p', 'valor');
+  worth.append(el('span', '', 'Valor'), el('b', '', '1 abrazo'));
+  head.append(ids, el('p', 'marca', 'BINGO'), worth);
+  const grid = el('div', 'rejilla');
   for (const n of card.flat()) {
-    if (!n) { grid.append(el('span', 'gap')); continue; }
-    const cell = el(onToggle ? 'button' : 'span', 'cell', n);
-    const paint = () => {
-      cell.classList.toggle('marked', marks.has(n));
-      if (onToggle) cell.setAttribute('aria-pressed', marks.has(n));
-    };
-    if (onToggle) cell.addEventListener('click', () => { onToggle(n); paint(); });
-    paint();
+    if (!n) { grid.append(el('span', 'hueco')); continue; }
+    const cell = el(onToggle ? 'button' : 'span', 'casilla', n);
+    cell.dataset.n = n;
+    cell.style.setProperty('--giro', `${(n * 47) % 360}deg`); // cada mancha de rotulador cae distinta
+    if (onToggle) cell.addEventListener('click', () => onToggle(n));
     grid.append(cell);
   }
-  return grid;
+  const foot = el('footer');
+  foot.append(el('span', 'nombre', owner), el('span', '', `Partida ${round}`));
+  paper.append(head, grid, foot);
+  ticket.append(paper);
+  return ticket;
 }
+
+/** Pinta las marcas de todos los cartones que haya dentro de `root`. `hints`: números que se han pasado por alto. */
+export function paintMarks(root, marks, hints = new Set()) {
+  for (const cell of root.querySelectorAll('.casilla')) {
+    const n = Number(cell.dataset.n), on = marks.has(n);
+    cell.classList.toggle('marcada', on);
+    cell.classList.toggle('pista', !on && hints.has(n));
+    if (cell.tagName === 'BUTTON') cell.setAttribute('aria-pressed', on);
+  }
+}
+
+export const REACTIONS = ['👏', '😂', '😱', '🍀', '🔥', '😭'];
 
 /** Evita que la pantalla se apague. No todos los navegadores lo permiten: es solo una ayuda. */
 export function keepAwake() {

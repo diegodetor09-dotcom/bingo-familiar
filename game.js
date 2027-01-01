@@ -49,20 +49,30 @@ export function createUniqueCard(others = []) {
 export const rowNumbers = (row) => row.filter(Boolean);
 
 /**
- * Comprueba un canto. Para ganar, los números tienen que haber salido Y estar marcados.
+ * Comprueba un canto sobre los cartones de un jugador (vale con uno).
+ * Para ganar, los números tienen que haber salido Y estar marcados.
  * Devuelve { ok } o { ok:false, notDrawn, notMarked }.
  */
-export function checkClaim(kind, card, marks, drawn) {
+export function checkClaim(kind, cards, marks, drawn) {
   const marked = new Set(marks), out = new Set(drawn);
   const inspect = (nums) => ({
     notDrawn: nums.filter((n) => marked.has(n) && !out.has(n)),
     notMarked: nums.filter((n) => !marked.has(n)),
   });
-  const groups = kind === 'bingo' ? [card.flatMap(rowNumbers)] : card.map(rowNumbers);
+  const groups = cards.flatMap((card) => goals(kind, card));
   const results = groups.map(inspect);
   const faults = (r) => r.notDrawn.length + r.notMarked.length;
   const best = results.sort((a, b) => faults(a) - faults(b))[0];
   return faults(best) === 0 ? { ok: true } : { ok: false, ...best };
+}
+
+/** Grupos de números que dan premio: cada fila para la línea, el cartón entero para el bingo. */
+const goals = (kind, card) => kind === 'bingo' ? [card.flatMap(rowNumbers)] : card.map(rowNumbers);
+
+/** Cuántos números le faltan al jugador en su mejor intento (0 = ya lo tiene). */
+export function missing(kind, cards, drawn) {
+  const out = new Set(drawn);
+  return Math.min(...cards.flatMap((c) => goals(kind, c)).map((g) => g.filter((n) => !out.has(n)).length));
 }
 
 export function isValidCard(card) {

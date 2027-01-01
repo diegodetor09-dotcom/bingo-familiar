@@ -6,57 +6,86 @@
 <meta name="robots" content="noindex">
 <title>Bingo en familia: la tele</title>
 <link rel="icon" href="/icono.svg"><link rel="stylesheet" href="/estilo.css">
+<link rel="preload" href="/oswald.woff2" as="font" type="font/woff2" crossorigin>
 </head>
-<body class="tv">
+<body class="tv" data-phase="lobby">
 <p id="net" class="net" role="status" hidden></p>
 
+<section class="stage" aria-label="El bombo">
+  <canvas id="bombo" aria-hidden="true"></canvas>
+  <div id="ball" class="ball huge"></div>
+  <p id="nick" class="nick" aria-live="off"></p>
+</section>
+
 <main id="lobby" class="lobby" hidden>
+  <h1 class="wordmark">Bingo <small>en familia</small></h1>
   <section class="invite">
     <img id="qr" alt="Código QR para entrar en la partida">
-    <p>o entra en <b id="site"></b> con el código</p>
-    <p id="code" class="code"></p>
+    <div>
+      <h2>Escanea y coge tus cartones</h2>
+      <p>o entra en <b id="site"></b> con el código</p>
+      <p id="code" class="code"></p>
+    </div>
   </section>
   <section class="waiting">
-    <h1>Escanea el QR y coge tu cartón</h1>
     <p id="count"></p>
     <ul id="lobbyPlayers" class="players"></ul>
-    <div class="row">
-      <button id="start" class="btn primary big">Empezar partida</button>
-      <button id="testVoice" class="btn">Probar la voz</button>
-      <button id="closeRoom" class="btn quiet">Sala nueva</button>
-    </div>
-    <p id="voiceNote" class="note" hidden></p>
+    <p id="prizes" class="prizes" hidden></p>
   </section>
+  <div class="row">
+    <button id="start" class="btn primary big">Empezar partida</button>
+    <button id="openSettings" class="btn">Ajustes</button>
+    <button id="testVoice" class="btn">Probar sonido</button>
+  </div>
+  <p id="voiceNote" class="note" hidden></p>
 </main>
 
 <main id="game" class="game" hidden>
-  <section class="draw">
-    <div id="ball" class="ball huge" aria-live="off"></div>
-    <div id="recent" class="recent"></div>
-    <p id="status" class="status"></p>
-  </section>
-  <section id="board" class="board" aria-label="Números que han salido"></section>
+  <header><p id="status" class="status"></p><p id="stake" class="stake"></p></header>
+  <section id="board" class="board lamps" aria-label="Números que han salido"></section>
   <footer>
-    <div class="controls">
-      <button id="pause" class="btn primary">Pausar</button>
-      <label>Ritmo <select id="speed"><option value="9000">Tranquilo</option><option value="6000">Normal</option><option value="4000">Rápido</option></select></label>
-      <button id="mute" class="btn" aria-pressed="false">Quitar voz</button>
-      <button id="full" class="btn">Pantalla completa</button>
-      <button id="finish" class="btn quiet">Terminar</button>
-    </div>
-    <ul id="gamePlayers" class="players small"></ul>
+    <div><p class="label">Últimas bolas</p><div id="recent" class="recent"></div></div>
+    <p id="near" class="near" role="status"></p>
     <div class="mini"><img id="miniQr" alt="QR para entrar"><span id="miniCode"></span></div>
   </footer>
 </main>
 
+<nav id="controls" class="controls" aria-label="Controles de la partida" hidden>
+  <button id="pause" class="btn primary">Pausar</button>
+  <button id="openSettings2" class="btn">Ajustes</button>
+  <button id="full" class="btn">Pantalla completa</button>
+  <button id="finish" class="btn quiet">Terminar</button>
+</nav>
+
 <div id="banner" class="banner" role="status" hidden>
-  <p id="bannerKind" class="kind"></p>
-  <p id="bannerName" class="who"></p>
-  <div id="bannerCard"></div>
-  <p id="bannerNext"></p>
-  <button id="next" class="btn primary" hidden>Repartir cartones ya</button>
+  <div class="rays"></div><div class="bulbs"></div>
+  <div class="inner">
+    <p id="bannerKind" class="kind"></p>
+    <p id="bannerName" class="who"></p>
+    <div id="bannerCard"></div>
+    <p id="bannerNext" class="next"></p>
+    <button id="next" class="btn primary" hidden>Repartir cartones ya</button>
+  </div>
 </div>
+<div id="reactions" class="reactions" aria-hidden="true"></div>
 <p id="toast" class="toast" role="status" hidden></p>
+
+<dialog id="settings" class="settings">
+  <form method="dialog">
+    <h2>Ajustes</h2>
+    <label>Ritmo de las bolas
+      <select id="sInterval"><option value="10000">Tranquilo, cada 10 segundos</option><option value="7000">Normal, cada 7 segundos</option><option value="5000">Rápido, cada 5 segundos</option></select></label>
+    <label>Máximo de cartones por persona
+      <select id="sMaxCards"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+    <label>Premio de la línea <input id="sPrizeLine" maxlength="32" placeholder="Elige el postre"></label>
+    <label>Premio del bingo <input id="sPrizeBingo" maxlength="32" placeholder="No friega los platos"></label>
+    <label class="check"><input type="checkbox" id="sNicknames"> Cantar los apodos: "El 22, ¡los dos patitos!"</label>
+    <label class="check"><input type="checkbox" id="sTension"> Avisar cuando a alguien le falte un número</label>
+    <label class="check"><input type="checkbox" id="sVoice"> Voz que canta los números</label>
+    <label class="check"><input type="checkbox" id="sSound"> Efectos de sonido</label>
+    <div class="row"><button class="btn primary">Listo</button><button type="button" id="closeRoom" class="btn quiet">Cerrar la sala y abrir otra</button></div>
+  </form>
+</dialog>
 <script type="module" src="/tele.js"></script>
 </body>
 </html>

@@ -21,5 +21,5 @@ export function say(text) {
   synth.speak(u);
 }
 
-/** "El 47. Cuatro, siete", como en la sala: así no se confunden 60 y 70. */
-export const ballText = (n) => n < 10 ? `El ${n}` : `El ${n}. ${[...String(n)].map((d) => DIGITS[d]).join(', ')}`;
+/** Con apodo: "El 22. Los dos patitos". Sin él: "El 47. Cuatro, siete", para no confundir 60 y 70. */
+export const ballText = (n, nickname) => `El ${n}.${nickname ? ` ¡${nickname}!` : n < 10 ? '' : ` ${[...String(n)].map((d) => DIGITS[d]).join(', ')}`}`;
