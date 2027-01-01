@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Bingo en familia</title>
+<link rel="icon" href="/icono.svg"><link rel="stylesheet" href="/estilo.css">
+</head>
+<body class="simple">
+<main class="panel">
+  <h1>Bingo en familia</h1>
+  <p>El bombo en la tele y un cartón en cada móvil.</p>
+  <a class="btn primary" href="/tele">Abrir el bombo en la tele</a>
+  <form id="enter">
+    <label for="code">¿Vas a jugar? Escribe el código que sale en la tele</label>
+    <div class="row"><input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" required pattern="[A-Za-z]{4}" title="Cuatro letras"><button class="btn">Entrar</button></div>
+  </form>
+</main>
+<script type="module" src="/inicio.js"></script>
+</body>
+</html>

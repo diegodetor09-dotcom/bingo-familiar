@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Bingo en familia: la tele</title>
+<link rel="icon" href="/icono.svg"><link rel="stylesheet" href="/estilo.css">
+</head>
+<body class="tv">
+<p id="net" class="net" role="status" hidden></p>
+
+<main id="lobby" class="lobby" hidden>
+  <section class="invite">
+    <img id="qr" alt="Código QR para entrar en la partida">
+    <p>o entra en <b id="site"></b> con el código</p>
+    <p id="code" class="code"></p>
+  </section>
+  <section class="waiting">
+    <h1>Escanea el QR y coge tu cartón</h1>
+    <p id="count"></p>
+    <ul id="lobbyPlayers" class="players"></ul>
+    <div class="row">
+      <button id="start" class="btn primary big">Empezar partida</button>
+      <button id="testVoice" class="btn">Probar la voz</button>
+      <button id="closeRoom" class="btn quiet">Sala nueva</button>
+    </div>
+    <p id="voiceNote" class="note" hidden></p>
+  </section>
+</main>
+
+<main id="game" class="game" hidden>
+  <section class="draw">
+    <div id="ball" class="ball huge" aria-live="off"></div>
+    <div id="recent" class="recent"></div>
+    <p id="status" class="status"></p>
+  </section>
+  <section id="board" class="board" aria-label="Números que han salido"></section>
+  <footer>
+    <div class="controls">
+      <button id="pause" class="btn primary">Pausar</button>
+      <label>Ritmo <select id="speed"><option value="9000">Tranquilo</option><option value="6000">Normal</option><option value="4000">Rápido</option></select></label>
+      <button id="mute" class="btn" aria-pressed="false">Quitar voz</button>
+      <button id="full" class="btn">Pantalla completa</button>
+      <button id="finish" class="btn quiet">Terminar</button>
+    </div>
+    <ul id="gamePlayers" class="players small"></ul>
+    <div class="mini"><img id="miniQr" alt="QR para entrar"><span id="miniCode"></span></div>
+  </footer>
+</main>
+
+<div id="banner" class="banner" role="status" hidden>
+  <p id="bannerKind" class="kind"></p>
+  <p id="bannerName" class="who"></p>
+  <div id="bannerCard"></div>
+  <p id="bannerNext"></p>
+  <button id="next" class="btn primary" hidden>Repartir cartones ya</button>
+</div>
+<p id="toast" class="toast" role="status" hidden></p>
+<script type="module" src="/tele.js"></script>
+</body>
+</html>
